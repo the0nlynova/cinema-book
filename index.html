@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>IMAX hall seat booking</title>
+<meta name="claude:search" content="A 3D seat booking demo with two IMAX halls, a grey Pepsi IMAX hall and a blue one with front loungers. Pick a gold seat, fly to it, look around and watch the film from that exact spot, then book it and get a ticket. Shows Marvel films such as Spider-Man: Across the Spider-Verse with links to their official trailers. An admin panel manages both halls: showtimes, films and trailers, prices, closed seats and bookings. Also known as a seat view preview, virtual theatre or movie ticketing prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#03050f;--panel:#0c1233;--line:#2e3c86;--ink:#f3f6ff;--dim:#b3bfe8;--gold:#ffb52e;--red:#1c37b5;--btn:#182150;--btn2:#26337a;--off:#27326b;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px))}
+[data-hall=pepsi]{--bg:#08090b;--panel:#1b1d21;--line:#454951;--ink:#f6f7f9;--dim:#bcc1cb;--red:#1f2bd6;--btn:#2b2e34;--btn2:#41454d;--off:#41454e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#hall{position:fixed;inset:0;touch-action:none;cursor:grab;outline-offset:-4px}
+#hall.hot{cursor:pointer}#hall.drag{cursor:grabbing}
+h1,h2,h3,.t{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+p{margin:0}.dim{color:var(--dim);font-size:15px}
+button,.btn{font:600 16px/1.1 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:hover,.btn:hover{background:var(--btn2)}
+button:focus-visible,.btn:focus-within,#hall:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.main{background:var(--gold);color:#231200;border-color:var(--gold)}.main:hover{background:#ffc75c}
+button:disabled{opacity:.4;cursor:default}
+[hidden]{display:none!important}
+header{position:fixed;top:0;left:0;right:0;padding:calc(14px + var(--st)) var(--sr) 34px var(--sl);display:flex;gap:10px;align-items:flex-start;background:linear-gradient(#03050fd9,#03050f00);pointer-events:none}
+header>*{pointer-events:auto}
+#show{margin-right:auto;text-align:left;background:#03050fc4;border:0;padding:8px 14px;margin-left:-6px;display:block;white-space:normal}#show:hover{background:var(--panel)}
+#show .t{font-size:clamp(24px,4vw,34px);display:block}#show .dim{font-weight:500;display:block;margin-top:3px}#show u{color:var(--gold);text-underline-offset:3px}
+header button svg{width:20px;height:20px}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + var(--sb));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 12px 12px 18px;display:flex;align-items:center;gap:22px;max-width:calc(100% - 24px);box-shadow:0 12px 40px #000a}
+#bar .t{font-size:26px;white-space:nowrap}#bar .acts{display:flex;gap:8px}
+#bar .dim{white-space:nowrap}
+#tip{position:fixed;left:0;top:0;pointer-events:none;background:var(--ink);color:#0c1233;border-radius:5px;padding:6px 10px;font-size:15px;line-height:1.25;white-space:nowrap}
+#tip b{font:700 19px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;display:block}
+#hint{position:fixed;left:50%;bottom:calc(116px + var(--sb));transform:translateX(-50%);background:#03050fcc;padding:10px 16px;border-radius:6px;pointer-events:none;transition:opacity .5s;text-align:center}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:8px;background:var(--bg);transition:opacity .7s;padding:24px}#load h1{font-size:44px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(620px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+dialog::backdrop{background:#03050fb8}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.head h2{font-size:32px}
+.days{display:flex;gap:8px;overflow-x:auto;padding:3px;margin:0 -3px 14px}.days button{flex:none}
+[aria-pressed=true]{background:var(--ink)!important;color:#231200;border-color:var(--ink)}
+#halls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}#halls button{flex-direction:column;align-items:flex-start;gap:4px;padding:11px 14px;white-space:normal;text-align:left}#halls b{font:700 22px/1 'Barlow Condensed','Arial Narrow',sans-serif}#halls span{font-weight:500;font-size:14px}
+.film{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.film img{width:100%;border-radius:4px;display:block;aspect-ratio:1.826}.film h3{font-size:25px}
+.times{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.times button{padding:0 13px}
+.own{border-top:1px solid var(--line);padding-top:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.own p{flex:1 1 220px}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+#grid{margin-top:14px;display:grid;gap:4px;padding-left:22px}
+#grid div{position:relative;height:clamp(14px,3.6vw,21px)}#grid span{position:absolute;left:-22px;top:50%;transform:translateY(-50%);font-weight:600;font-size:13px;color:var(--dim)}
+#grid button{position:absolute;top:0;bottom:0;min-height:0;padding:0;border-radius:4px 4px 2px 2px;background:var(--gold);border:0}
+#grid div:first-child{height:clamp(22px,5.5vw,32px)}
+#grid button:hover{background:#ffd27d}#grid button:disabled{background:var(--off);opacity:1}#grid .mine{background:var(--ink)!important}
+.scr{height:10px;border-radius:50%/100% 100% 0 0;background:var(--ink);margin:12px 5% 4px calc(5% + 22px)}
+.row{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0}.row .t{font-size:23px;flex:1}
+.sum{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:14px 0;font-size:18px}.sum b{font:700 30px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.end{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.ticket{background:var(--ink);color:#0c1233;border-radius:8px;display:grid;grid-template-columns:minmax(0,1fr) 96px;margin-bottom:14px;-webkit-mask:radial-gradient(circle 11px at calc(100% - 96px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - 96px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 11px at calc(100% - 96px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - 96px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.ticket>div{padding:18px}.ticket h3{font-size:32px}.ticket .seats{font:700 25px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:12px 0 4px;color:var(--red)}
+.ticket .stub{border-left:2px dashed #93a0cf;display:grid;place-items:center;padding:14px 0}.stub svg{height:130px;width:46px}
+.ticket button{background:none;color:#0c1233;border-color:#93a0cf;margin-top:12px}.ticket button:hover{background:#dbe2fb}
+@media(max-width:640px){
+ #bar{left:12px;right:12px;transform:none;max-width:none;flex-direction:column;align-items:stretch;gap:10px;padding:14px}
+ #hint{bottom:auto;top:calc(132px + var(--st));white-space:nowrap}
+ #show .t{font-size:20px}
+ #bar .txt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}#bar .dim{white-space:normal}
+ #bar .acts{flex-wrap:wrap}#bar .acts button{flex:1 0 auto;padding:0 10px}#bar .acts .sq{flex:0 0 44px}
+ header button .w{display:none}header>button:not(#show){width:44px;padding:0;flex:none}
+ .film{grid-template-columns:minmax(0,1fr)}dialog{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+a{color:var(--ink)}a.btn{text-decoration:none}.yt{margin-top:10px;font-size:15px}.note{color:var(--gold)}.note:not(:empty){margin-top:10px}
+.tube{position:fixed;left:0;top:0;width:1314px;height:720px;background:#000;transform-origin:0 0;overflow:hidden}.tube iframe{position:absolute;left:17px;top:0;width:1280px;height:720px;border:0}
+</style></head><body>
+<div id="hall" tabindex="0" role="application" aria-label="3D view of the cinema hall. Use the seat map button for a list of seats."></div>
+<header>
+ <button id="show"><span class="t" id="showT"></span><span class="dim"><span id="showD"></span> <u>Change</u></span></button>
+ <button id="lights" aria-pressed="false" title="House lights"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 2v2M4 14a6 6 0 0 1 12 0zM8 17.5h4"/></svg><span class="w">Lights</span></button>
+ <button id="toAdmin" title="Admin panel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.2"/><circle cx="7.5" cy="14" r="2.2"/></svg><span class="w">Admin</span></button>
+ <button id="mine" title="Your tickets"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5h16v3a2 2 0 0 0 0 4v3H2v-3a2 2 0 0 0 0-4zM12.5 5v10"/></svg><span class="w">Tickets</span></button>
+</header>
+<section id="bar" aria-live="polite" hidden><div class="txt"><p class="t" id="barT"></p><p class="dim" id="barD"></p></div>
+ <div class="acts" id="hallActs"><button id="map">Seat map</button><button id="review" class="main"></button></div>
+ <div class="acts" id="seatActs"><button class="sq" id="prev" aria-label="Previous free seat">‹</button><button class="sq" id="next" aria-label="Next free seat">›</button><button id="tube" hidden>Play trailer</button><a class="btn" id="tubeA" target="_blank" rel="noopener" hidden>Trailer on YouTube</a><button id="back">Other seats</button><button id="take" class="main"></button></div></section>
+<div id="tip" hidden></div><div id="hint" hidden>Drag to look around</div>
+
+<dialog id="dShow" aria-labelledby="h1"><div class="head"><h2 id="h1">Now showing</h2><button data-close>Close</button></div><div id="halls"></div><div class="days" id="days"></div><div id="films"></div>
+ <div class="own"><p class="dim">Play a trailer of your own on the cinema screen. The file stays on this device.</p><label class="btn">Choose video<input type="file" id="vid" accept="video/*"></label><button id="unvid" hidden>Back to the film</button></div>
+ <p class="dim" id="vidMsg" role="status"></p></dialog>
+<dialog id="dMap" aria-labelledby="h2"><div class="head"><h2 id="h2">Seat map</h2><button data-close>Close</button></div><p class="dim">Gold seats are free. Row 1 is nearest the screen.</p><div class="scr"></div><div id="grid"></div></dialog>
+<dialog id="dOrder" aria-labelledby="h3"><div class="head"><h2 id="h3">Your seats</h2><button data-close>Close</button></div><p class="dim" id="oShow"></p><p id="oNote" role="status" class="note"></p><div id="oRows" style="margin-top:12px"></div><div class="sum"><span>Total</span><b id="oSum"></b></div><p class="dim">This is a demo, so no payment is taken.</p><div class="end"><button id="more">Add another seat</button><button id="confirm" class="main">Confirm booking</button></div></dialog>
+<dialog id="dTix" aria-labelledby="h4"><div class="head"><h2 id="h4">Your tickets</h2><button data-close>Close</button></div><div id="tix"></div><p class="dim" id="tixNote" role="status"></p></dialog>
+<main id="admin" hidden></main>
+<dialog id="dFilm" aria-labelledby="h5"><form method="dialog" id="fForm"><div class="head"><h2 id="h5">Film</h2><button type="button" data-close>Close</button></div>
+ <img id="fArt" alt="What the screen shows">
+ <label class="f">Title<input name="title" required maxlength="80"></label>
+ <div class="f3"><label class="f">Genre<input name="kind" maxlength="40"></label><label class="f">Minutes<input name="mins" type="number" min="1" max="600" required></label><label class="f">Age rating<input name="age" maxlength="12"></label></div>
+ <label class="f">YouTube trailer link<input name="yt" inputmode="url" placeholder="https://www.youtube.com/watch?v="></label>
+ <div class="f" id="fClipBox"><span>Trailer file for the 3D screen</span><div class="clip"><label class="btn">Choose video<input type="file" id="fClip" accept="video/*"></label><button type="button" id="fNoClip">Remove file</button><span class="dim" id="fClipMsg" role="status"></span></div></div>
+ <div class="f3"><label class="f">Screen picture<select name="look"></select></label><fieldset class="f"><legend>Its colours</legend><span class="cols"><input type="color" name="c0" aria-label="Background"><input type="color" name="c1" aria-label="Main"><input type="color" name="c2" aria-label="Highlight"></span></fieldset></div>
+ <p class="note" id="fMsg" role="status"></p><div class="end"><button type="button" id="fDel">Delete film</button><button class="main" id="fSave">Save film</button></div></form></dialog>
+<div id="load"><h1 id="loadH">IMAX hall</h1><p class="dim" id="loadMsg">Opening the hall</p></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="plan.js"></script><script src="film.js"></script><script src="store.js"></script><script src="hall.js"></script><script src="hall-grey.js"></script><script src="hall-blue.js"></script><script src="app.js"></script><script src="admin.js"></script>
+</body></html>
